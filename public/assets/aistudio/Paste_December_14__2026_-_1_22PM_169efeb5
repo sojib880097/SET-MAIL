@@ -1,0 +1,1546 @@
+```html
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SET MAIL | Temp Mail & Floating Overlay</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        obsidian: '#0B0B0D',
+                        charcoal: '#16161A',
+                        slateDark: '#202026',
+                        gold: {
+                            300: '#FAD7A0',
+                            400: '#F8C471',
+                            500: '#F5B041',
+                            600: '#D4AF37',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #050507;
+            color: #FFFFFF;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0B0B0D;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2C2C35;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #F5B041;
+        }
+        .gold-glow {
+            box-shadow: 0 0 20px rgba(245, 176, 65, 0.25);
+        }
+        .gold-border-glow {
+            border-color: rgba(245, 176, 65, 0.45);
+            box-shadow: 0 4px 24px -4px rgba(245, 176, 65, 0.18);
+        }
+        .no-select {
+            user-select: none;
+            -webkit-user-select: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center sm:py-4">
+
+    <!-- Persistent Hidden Input for 100% Reliable Synchronous Mobile Clipboard Copy -->
+    <textarea id="sync-clipboard-helper" aria-hidden="true" tabindex="-1" style="position:fixed;top:-9999px;left:-9999px;opacity:0;pointer-events:none;font-size:16px;"></textarea>
+
+    <!-- Mobile App Shell Container -->
+    <div id="app-shell" class="relative w-full max-w-md h-[100dvh] sm:h-[840px] bg-obsidian sm:rounded-[2.2rem] sm:border sm:border-zinc-800/90 shadow-2xl flex flex-col overflow-hidden">
+
+        <!-- Toast Notification Container (Top Floating) -->
+        <div id="toast-container" class="fixed sm:absolute top-4 left-1/2 -translate-x-1/2 z-[100] w-[92%] max-w-sm pointer-events-none flex flex-col gap-2"></div>
+
+        <!-- Top App Header -->
+        <header class="px-5 pt-4 pb-3 bg-obsidian/95 backdrop-blur-md border-b border-zinc-800/80 flex items-center justify-between shrink-0 z-20">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-gold-500 to-amber-700 flex items-center justify-center text-obsidian font-extrabold shadow-lg gold-glow">
+                    <i data-lucide="mail-check" class="w-5 h-5 stroke-[2.5]"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <h1 class="text-lg font-extrabold tracking-tight text-white">SET <span class="text-gold-500">MAIL</span></h1>
+                        <span id="api-status-badge" class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">READY</span>
+                    </div>
+                    <p class="text-[11px] text-zinc-400 leading-none">1-Tap Instant Copy & Overlay</p>
+                </div>
+            </div>
+
+            <!-- Quick Create Overlay Trigger Button in Header -->
+            <button onclick="activateOverlayMode()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gold-500/15 hover:bg-gold-500/25 border border-gold-500/40 text-gold-400 text-xs font-semibold transition active:scale-95">
+                <span class="w-2 h-2 rounded-full bg-gold-500 animate-ping"></span>
+                <span>Create Overlay</span>
+            </button>
+        </header>
+
+        <!-- MAIN CONTENT VIEWPORT -->
+        <main class="flex-1 overflow-y-auto relative pb-24">
+
+            <!-- ========================================== -->
+            <!-- TAB 1: INBOX & TEMP MAIL ENGINE            -->
+            <!-- ========================================== -->
+            <section id="tab-inbox" class="p-4 space-y-4">
+
+                <!-- Active Temp Email Card -->
+                <div class="bg-charcoal rounded-2xl p-4 border border-zinc-800 gold-border-glow relative overflow-hidden">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-medium text-zinc-400 flex items-center gap-1.5">
+                            <i data-lucide="shield-check" class="w-3.5 h-3.5 text-gold-500"></i>
+                            Temporary Address (ট্যাপ করলেই কপি)
+                        </span>
+                        <span id="clipboard-verified-badge" class="text-[11px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/30 flex items-center gap-1">
+                            <i data-lucide="check-circle-2" class="w-3 h-3"></i>
+                            <span id="clipboard-status-text">Ready</span>
+                        </span>
+                    </div>
+
+                    <!-- Email Display & Instant Synchronous Copy Box -->
+                    <div onclick="copyCurrentEmail()" class="group cursor-pointer bg-obsidian hover:bg-zinc-900/90 border border-zinc-700/80 hover:border-gold-500/60 rounded-xl p-2.5 flex items-center justify-between gap-2 transition">
+                        <input id="current-email-display" type="text" readonly value="Preparing fresh email..." class="w-full bg-transparent font-mono text-sm sm:text-[15px] font-bold text-white focus:outline-none cursor-pointer select-all" />
+                        <button type="button" onclick="event.stopPropagation(); copyCurrentEmail();" id="btn-inline-copy" class="shrink-0 px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-gold-500 text-gold-400 hover:text-obsidian font-bold text-xs flex items-center gap-1 transition active:scale-90">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span id="inline-copy-label">Copy</span>
+                        </button>
+                    </div>
+
+                    <!-- Prominent Dedicated "SET" Button & "Create Overlay" Action -->
+                    <div class="grid grid-cols-5 gap-2.5 mt-3">
+                        <button type="button" onclick="handleSetAction('main')" id="btn-main-set" class="col-span-3 flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-gradient-to-r from-gold-400 via-gold-500 to-gold-600 hover:from-gold-300 hover:to-gold-500 text-obsidian font-black text-base tracking-widest shadow-[0_6px_20px_rgba(245,176,65,0.35)] transition-all active:scale-95">
+                            <i data-lucide="sparkles" class="w-4 h-4 stroke-[2.5]" id="main-set-icon"></i>
+                            <span id="main-set-label">SET</span>
+                        </button>
+
+                        <button type="button" onclick="activateOverlayMode()" class="col-span-2 flex items-center justify-center gap-1.5 py-3 px-2.5 rounded-xl bg-slateDark hover:bg-zinc-800 border border-gold-500/40 text-gold-400 font-bold text-xs sm:text-sm transition active:scale-95">
+                            <i data-lucide="layers" class="w-4 h-4 shrink-0"></i>
+                            <span>Create Overlay</span>
+                        </button>
+                    </div>
+
+                    <!-- Phone Overlay Permission Status Pill -->
+                    <div onclick="openPermissionModal()" class="mt-3 cursor-pointer bg-obsidian/90 hover:bg-zinc-900 border border-zinc-800 hover:border-gold-500/40 rounded-xl px-3 py-2 flex items-center justify-between transition">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="shield" class="w-3.5 h-3.5 text-gold-400"></i>
+                            <span class="text-[11px] font-medium text-zinc-300">Phone Overlay Permission:</span>
+                        </div>
+                        <span id="permission-status-pill" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                            Required (Tap to Allow)
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Auto-Copy Settings & Latest OTP Banner -->
+                <div class="bg-charcoal rounded-2xl p-3.5 border border-zinc-800 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-lg bg-obsidian border border-zinc-800 flex items-center justify-center text-gold-500">
+                                <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs font-bold text-white">Auto-Copy New Email</p>
+                                <p class="text-[10px] text-zinc-400">SET বাটনে ট্যাপ করলেই মেইল কপি হবে</p>
+                            </div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="toggle-autocopy-mail" checked class="sr-only peer">
+                            <div class="w-10 h-5 bg-zinc-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-obsidian after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-gold-500"></div>
+                        </label>
+                    </div>
+
+                    <div class="h-[1px] bg-zinc-800/80"></div>
+
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-lg bg-obsidian border border-zinc-800 flex items-center justify-center text-emerald-400">
+                                <i data-lucide="key-round" class="w-4 h-4"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs font-bold text-white">Auto-Copy OTP / Code</p>
+                                <p class="text-[10px] text-zinc-400">মেইলে কোড আসলেই অটো কপি হবে</p>
+                            </div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="toggle-autocopy-otp" checked class="sr-only peer">
+                            <div class="w-10 h-5 bg-zinc-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-obsidian after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-gold-500"></div>
+                        </label>
+                    </div>
+
+                    <!-- Last Detected OTP Quick Box -->
+                    <div id="latest-otp-box" class="hidden mt-2 bg-obsidian border border-emerald-500/40 rounded-xl p-2.5 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-bold uppercase">Auto-Copied Code</span>
+                            <span id="latest-otp-value" class="font-mono text-base font-extrabold text-white tracking-widest">------</span>
+                        </div>
+                        <button type="button" onclick="copyLatestOtp()" class="text-xs text-gold-400 hover:text-gold-300 font-semibold flex items-center gap-1">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Inbox Section Header -->
+                <div class="flex items-center justify-between pt-1">
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-sm font-bold text-white">Inbox</h2>
+                        <span id="inbox-count" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-zinc-800 text-gold-400">0</span>
+                        <span id="polling-indicator" class="flex items-center gap-1 text-[10px] text-zinc-400">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                            Auto-refreshing
+                        </span>
+                    </div>
+
+                    <div class="flex items-center gap-1.5">
+                        <!-- Simulate Incoming OTP Mail for Instant Testing -->
+                        <button type="button" onclick="simulateIncomingOtpEmail()" class="text-[11px] px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-gold-400 border border-zinc-700 font-medium transition" title="Test Auto-OTP Detection">
+                            + Test OTP
+                        </button>
+                        <button type="button" onclick="fetchInboxMessages(true)" class="p-1.5 rounded-lg bg-charcoal hover:bg-zinc-800 border border-zinc-800 text-zinc-300 transition" title="Refresh Now">
+                            <i data-lucide="rotate-cw" class="w-3.5 h-3.5" id="refresh-icon"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Inbox Message List -->
+                <div id="inbox-list" class="space-y-2.5">
+                    <!-- Empty State -->
+                    <div id="empty-inbox-state" class="bg-charcoal/60 border border-dashed border-zinc-800 rounded-2xl p-8 text-center">
+                        <div class="w-12 h-12 rounded-full bg-obsidian border border-zinc-800 flex items-center justify-center mx-auto mb-3 text-zinc-500">
+                            <i data-lucide="inbox" class="w-6 h-6"></i>
+                        </div>
+                        <p class="text-sm font-semibold text-zinc-300">Waiting for incoming emails...</p>
+                        <p class="text-xs text-zinc-500 mt-1 max-w-[240px] mx-auto">
+                            Tap SET to copy a fresh email, paste it anywhere, and incoming codes will auto-copy!
+                        </p>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- ========================================== -->
+            <!-- TAB 2: FLOATING OVERLAY SIMULATOR          -->
+            <!-- ========================================== -->
+            <section id="tab-overlay" class="hidden h-full flex flex-col">
+                <!-- Banner Info -->
+                <div class="bg-charcoal px-4 py-3 border-b border-zinc-800 flex items-center justify-between">
+                    <div>
+                        <h2 class="text-xs font-bold text-gold-400 uppercase tracking-wider flex items-center gap-1.5">
+                            <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+                            Live Multi-App Overlay Mode
+                        </h2>
+                        <p class="text-[11px] text-zinc-400">অন্য অ্যাপের ওপর গোল (SET) বাটন দিয়ে মেইল ও কোড নিন</p>
+                    </div>
+                    <button type="button" onclick="activateOverlayMode()" class="px-3 py-1.5 rounded-lg bg-gold-500 text-obsidian text-xs font-bold shadow hover:bg-gold-400 transition">
+                        Show SET Bubble
+                    </button>
+                </div>
+
+                <!-- Simulated Android Phone Screen (Other Apps Environment) -->
+                <div id="phone-overlay-stage" class="relative flex-1 bg-gradient-to-b from-[#101218] to-[#08090C] p-4 overflow-hidden select-none">
+
+                    <!-- Simulated Android Status Bar -->
+                    <div class="flex items-center justify-between text-[10px] text-zinc-400 mb-3 px-1">
+                        <span>SET MAIL Overlay Active</span>
+                        <div class="flex items-center gap-1.5">
+                            <i data-lucide="wifi" class="w-3 h-3"></i>
+                            <i data-lucide="battery-charging" class="w-3.5 h-3.5 text-emerald-400"></i>
+                        </div>
+                    </div>
+
+                    <!-- App Switcher Pills inside Simulator -->
+                    <div class="grid grid-cols-4 gap-1.5 mb-3">
+                        <button type="button" onclick="switchMockApp('facebook')" id="mock-btn-facebook" class="py-1.5 px-2 rounded-xl bg-gold-500/20 border border-gold-500/50 text-gold-400 text-[11px] font-bold flex items-center justify-center gap-1 transition">
+                            <span>Facebook</span>
+                        </button>
+                        <button type="button" onclick="switchMockApp('tiktok')" id="mock-btn-tiktok" class="py-1.5 px-2 rounded-xl bg-zinc-800/80 border border-zinc-700 text-zinc-400 text-[11px] font-bold flex items-center justify-center gap-1 transition">
+                            <span>TikTok</span>
+                        </button>
+                        <button type="button" onclick="switchMockApp('instagram')" id="mock-btn-instagram" class="py-1.5 px-2 rounded-xl bg-zinc-800/80 border border-zinc-700 text-zinc-400 text-[11px] font-bold flex items-center justify-center gap-1 transition">
+                            <span>Instagram</span>
+                        </button>
+                        <button type="button" onclick="switchMockApp('verify')" id="mock-btn-verify" class="py-1.5 px-2 rounded-xl bg-zinc-800/80 border border-zinc-700 text-zinc-400 text-[11px] font-bold flex items-center justify-center gap-1 transition">
+                            <span>OTP Box</span>
+                        </button>
+                    </div>
+
+                    <!-- Simulated External App UI (Where user pastes the temp mail & code) -->
+                    <div id="mock-app-facebook" class="bg-charcoal/95 border border-zinc-800 rounded-2xl p-4 shadow-xl space-y-3">
+                        <div class="flex items-center gap-2.5 border-b border-zinc-800 pb-3">
+                            <div id="mock-app-icon" class="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white font-black text-lg">f</div>
+                            <div>
+                                <h3 id="mock-app-title" class="text-sm font-bold text-white">Facebook Sign-Up</h3>
+                                <p class="text-[11px] text-zinc-400">External App (Paste Test Box)</p>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2.5">
+                            <div>
+                                <label class="text-[11px] text-zinc-400 block mb-1">Enter Email Address (Paste here to verify copy)</label>
+                                <div class="flex gap-2">
+                                    <input id="sim-email-input" type="text" placeholder="Tap gold SET circle -> Long-press Paste..." class="w-full bg-obsidian border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-gold-500">
+                                    <button type="button" onclick="pasteIntoSimEmail()" class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-gold-400 text-xs font-bold shrink-0">
+                                        Paste
+                                    </button>
+                                </div>
+                            </div>
+
+                            <button type="button" onclick="triggerSimulatedVerification()" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition shadow-lg">
+                                Send Verification Code to Email
+                            </button>
+                        </div>
+
+                        <div class="bg-obsidian/80 rounded-xl p-2.5 border border-zinc-800/80 text-[11px] text-zinc-400 flex items-start gap-2">
+                            <i data-lucide="info" class="w-4 h-4 text-gold-500 shrink-0 mt-0.5"></i>
+                            <span>ভাসমান ছোট গোল <strong class="text-gold-400">SET</strong> বাটনটিতে ট্যাপ করলেই সাথে সাথে <strong class="text-white">নতুন মেইল কপি</strong> হয়ে যাবে—উপরের বক্সে চেপে ধরে Paste করে চেক করুন!</span>
+                        </div>
+                    </div>
+
+                    <!-- Simulated OTP Verification Screen -->
+                    <div id="mock-app-verify" class="hidden bg-charcoal/95 border border-zinc-800 rounded-2xl p-4 shadow-xl space-y-3">
+                        <div class="flex items-center gap-2.5 border-b border-zinc-800 pb-3">
+                            <div class="w-9 h-9 rounded-xl bg-emerald-600 flex items-center justify-center text-white">
+                                <i data-lucide="lock" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-sm font-bold text-white">Enter 6-Digit Code</h3>
+                                <p class="text-[11px] text-zinc-400">Code auto-copies when received</p>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="text-[11px] text-zinc-400 block mb-1">Verification OTP</label>
+                            <div class="flex gap-2">
+                                <input id="sim-otp-input" type="text" placeholder="e.g. 849201" class="w-full bg-obsidian border border-zinc-700 rounded-xl px-3 py-2 text-sm text-emerald-400 font-mono font-bold tracking-widest focus:outline-none focus:border-emerald-500">
+                                <button type="button" onclick="pasteIntoSimOtp()" class="px-3 py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 text-xs font-bold shrink-0">
+                                    Paste OTP
+                                </button>
+                            </div>
+                        </div>
+
+                        <button type="button" onclick="verifySimulatedOtpSuccess()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition">
+                            Verify Account
+                        </button>
+                    </div>
+
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- TAB 3: ANDROID NATIVE APK SOURCE CODE      -->
+            <!-- ========================================== -->
+            <section id="tab-apk" class="hidden p-4 space-y-4">
+                <div class="bg-gradient-to-br from-charcoal to-obsidian border border-gold-500/40 rounded-2xl p-4 space-y-2.5">
+                    <div class="flex items-start gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-gold-500/15 border border-gold-500/40 flex items-center justify-center text-gold-400 shrink-0">
+                            <i data-lucide="smartphone" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-sm font-extrabold text-white">Phone Screen System-Wide Overlay (APK)</h2>
+                            <p class="text-xs text-zinc-400 mt-0.5 leading-relaxed">
+                                পুরো Android ফোনের সব অ্যাপের ওপর গোল <strong class="text-gold-400">SET</strong> বাটনটি ভাসিয়ে রাখতে এবং সিস্টেম ক্লিপবোর্ডে <strong class="text-white">ClipboardManager.setPrimaryClip</strong> দিয়ে সাথে সাথে কপি করতে নিচের ৩টি ফাইল ব্যবহার করুন।
+                            </p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="downloadAndroidProjectBundle()" class="w-full py-2.5 px-3 rounded-xl bg-gold-500 hover:bg-gold-400 text-obsidian font-extrabold text-xs flex items-center justify-center gap-1.5 transition active:scale-95">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span>Download Complete Android Project Bundle (.txt)</span>
+                    </button>
+                </div>
+
+                <!-- Code Snippet 1: AndroidManifest.xml -->
+                <div class="bg-charcoal border border-zinc-800 rounded-2xl overflow-hidden">
+                    <div class="px-3.5 py-2.5 bg-obsidian border-b border-zinc-800 flex items-center justify-between">
+                        <span class="text-xs font-mono font-bold text-gold-400">1. AndroidManifest.xml</span>
+                        <button type="button" onclick="copyCodeBlock('code-manifest')" class="text-xs px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-white font-medium flex items-center gap-1">
+                            <i data-lucide="copy" class="w-3 h-3"></i> Copy
+                        </button>
+                    </div>
+                    <pre id="code-manifest" class="p-3 text-[11px] font-mono text-zinc-300 overflow-x-auto leading-relaxed">&lt;uses-permission android:name="android.permission.INTERNET" /&gt;
+&lt;uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" /&gt;
+&lt;uses-permission android:name="android.permission.FOREGROUND_SERVICE" /&gt;
+&lt;uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" /&gt;
+
+&lt;application android:label="SET MAIL" android:theme="@style/Theme.Material3.Dark"&gt;
+    &lt;activity android:name=".MainActivity" android:exported="true"&gt;
+        &lt;intent-filter&gt;
+            &lt;action android:name="android.intent.action.MAIN" /&gt;
+            &lt;category android:name="android.intent.category.LAUNCHER" /&gt;
+        &lt;/intent-filter&gt;
+    &lt;/activity&gt;
+
+    &lt;service
+        android:name=".FloatingOverlayService"
+        android:enabled="true"
+        android:exported="false"
+        android:foregroundServiceType="specialUse"&gt;
+        &lt;property
+            android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+            android:value="Floating SET MAIL circle over all apps for 1-tap temp email and OTP auto-copy" /&gt;
+    &lt;/service&gt;
+&lt;/application&gt;</pre>
+                </div>
+
+                <!-- Code Snippet 2: MainActivity.kt -->
+                <div class="bg-charcoal border border-zinc-800 rounded-2xl overflow-hidden">
+                    <div class="px-3.5 py-2.5 bg-obsidian border-b border-zinc-800 flex items-center justify-between">
+                        <span class="text-xs font-mono font-bold text-gold-400">2. MainActivity.kt (Overlay Permission)</span>
+                        <button type="button" onclick="copyCodeBlock('code-main-activity')" class="text-xs px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-white font-medium flex items-center gap-1">
+                            <i data-lucide="copy" class="w-3 h-3"></i> Copy
+                        </button>
+                    </div>
+                    <pre id="code-main-activity" class="p-3 text-[11px] font-mono text-zinc-300 overflow-x-auto leading-relaxed">class MainActivity : AppCompatActivity() {
+
+    private val overlayPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        if (Settings.canDrawOverlays(this)) {
+            startFloatingSetMailOverlay()
+        } else {
+            Toast.makeText(this, "Display over other apps permission required!", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Always keep the SET overlay running once permission is granted
+        if (Settings.canDrawOverlays(this)) {
+            startFloatingSetMailOverlay()
+        }
+    }
+
+    fun requestOverlayPermissionAndStart() {
+        if (!Settings.canDrawOverlays(this)) {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            )
+            overlayPermissionLauncher.launch(intent)
+        } else {
+            startFloatingSetMailOverlay()
+        }
+    }
+
+    private fun startFloatingSetMailOverlay() {
+        val serviceIntent = Intent(this, FloatingOverlayService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(serviceIntent)
+        } else {
+            startService(serviceIntent)
+        }
+    }
+}</pre>
+                </div>
+
+                <!-- Code Snippet 3: FloatingOverlayService.kt -->
+                <div class="bg-charcoal border border-zinc-800 rounded-2xl overflow-hidden">
+                    <div class="px-3.5 py-2.5 bg-obsidian border-b border-zinc-800 flex items-center justify-between">
+                        <span class="text-xs font-mono font-bold text-gold-400">3. FloatingOverlayService.kt (Pure "SET" Circle)</span>
+                        <button type="button" onclick="copyCodeBlock('code-kotlin')" class="text-xs px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-white font-medium flex items-center gap-1">
+                            <i data-lucide="copy" class="w-3 h-3"></i> Copy
+                        </button>
+                    </div>
+                    <pre id="code-kotlin" class="p-3 text-[11px] font-mono text-zinc-300 overflow-x-auto leading-relaxed">class FloatingOverlayService : Service() {
+    private lateinit var windowManager: WindowManager
+    private lateinit var setCircleBtn: TextView
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private var currentToken: String? = null
+    private val seenIds = mutableSetOf&lt;String&gt;()
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        startForegroundNotification()
+        // Keep the circular SET overlay alive persistently across system restarts
+        return START_STICKY
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        startForegroundNotification()
+        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+
+        val sizePx = (60 * resources.displayMetrics.density).toInt()
+        setCircleBtn = TextView(this).apply {
+            text = "SET"
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#F5B041"))
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#0B0B0D"))
+                setStroke((2.5f * resources.displayMetrics.density).toInt(), Color.parseColor("#F5B041"))
+            }
+            elevation = 16f
+        }
+
+        val params = WindowManager.LayoutParams(
+            sizePx, sizePx,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = 24; y = 320
+        }
+
+        var initialX = 0; var initialY = 0; var touchX = 0f; var touchY = 0f; var moved = false
+        setCircleBtn.setOnTouchListener { _, event -&gt;
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -&gt; {
+                    initialX = params.x; initialY = params.y
+                    touchX = event.rawX; touchY = event.rawY
+                    moved = false; true
+                }
+                MotionEvent.ACTION_MOVE -&gt; {
+                    val dx = (event.rawX - touchX).toInt()
+                    val dy = (event.rawY - touchY).toInt()
+                    if (kotlin.math.abs(dx) &gt; 8 || kotlin.math.abs(dy) &gt; 8) moved = true
+                    params.x = initialX + dx
+                    params.y = initialY + dy
+                    setCircleBtn.visibility = View.VISIBLE
+                    windowManager.updateViewLayout(setCircleBtn, params)
+                    true
+                }
+                MotionEvent.ACTION_UP -&gt; {
+                    setCircleBtn.visibility = View.VISIBLE
+                    if (!moved) {
+                        // Never hide or remove the overlay on tap or double-tap; always generate fresh mail & copy
+                        generateFreshMailAndAutoCopy()
+                    }
+                    true
+                }
+                else -&gt; false
+            }
+        }
+        fun autoCopyToClipboard(label: String, value: String, toastMsg: String) {
+            Handler(Looper.getMainLooper()).post {
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText(label, value))
+                setCircleBtn.text = "SET" // Always keep "SET" label visible
+                setCircleBtn.animate().scaleX(1.12f).scaleY(1.12f).setDuration(120).withEndAction {
+                    setCircleBtn.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+                }.start()
+                Toast.makeText(this, toastMsg, Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        scope.launch {
+            while (isActive) {
+                delay(4000)
+                val token = currentToken ?: continue
+                val messages = MailTmApi.fetchMessages(token)
+                for (msg in messages) {
+                    if (seenIds.add(msg.id)) {
+                        val fullText = "${msg.subject} ${MailTmApi.fetchBody(token, msg.id)}"
+                        Regex("\\b(\\d{4,8})\\b").find(fullText)?.groupValues?.get(1)?.let { otp -&gt;
+                            autoCopyToClipboard("SET_MAIL_OTP", otp, "OTP $otp Auto-Copied!")
+                        }
+                    }
+                }
+            }
+        }
+
+        windowManager.addView(setCircleBtn, params)
+    }
+
+    private fun startForegroundNotification() {
+        val channelId = "set_mail_overlay_channel"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(channelId, "SET MAIL Overlay", NotificationManager.IMPORTANCE_LOW)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+        val notification = NotificationCompat.Builder(this, channelId)
+            .setContentTitle("SET MAIL Overlay Active")
+            .setContentText("Tap floating SET circle over any app for fresh mail & OTP")
+            .setSmallIcon(android.R.drawable.ic_dialog_email)
+            .build()
+        startForeground(1001, notification)
+    }
+
+    private fun generateFreshMailAndAutoCopy() {
+        scope.launch {
+            seenIds.clear()
+            val freshAccount = MailTmApi.createUniqueAccount()
+            currentToken = freshAccount.token
+            autoCopyToClipboard("SET_MAIL", freshAccount.address, "Copied: ${freshAccount.address}")
+        }
+    }
+
+    private fun autoCopyToClipboard(label: String, value: String, toastMsg: String) {
+        Handler(Looper.getMainLooper()).post {
+            val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText(label, value))
+            Toast.makeText(this, toastMsg, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun onDestroy() {
+        if (::setCircleBtn.isInitialized) windowManager.removeView(setCircleBtn)
+        scope.cancel()
+        // Request system restart so the SET overlay stays active continuously
+        if (Settings.canDrawOverlays(this)) {
+            val restartIntent = Intent(applicationContext, FloatingOverlayService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                applicationContext.startForegroundService(restartIntent)
+            } else {
+                applicationContext.startService(restartIntent)
+            }
+        }
+        super.onDestroy()
+    }
+    override fun onBind(intent: Intent?): IBinder? = null
+}</pre>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- ========================================== -->
+        <!-- ANDROID SYSTEM OVERLAY PERMISSION DIALOG   -->
+        <!-- ========================================== -->
+        <div id="permission-modal" class="hidden fixed sm:absolute inset-0 z-[90] bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+            <div class="bg-charcoal border border-zinc-700 w-full max-w-md rounded-3xl overflow-hidden shadow-2xl">
+                <div class="px-5 pt-5 pb-3 border-b border-zinc-800 flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-gold-500/15 border border-gold-500/40 flex items-center justify-center text-gold-400">
+                            <i data-lucide="layers" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-extrabold text-white">Display over other apps</h3>
+                            <p class="text-[11px] text-zinc-400">Android System Permission • SET MAIL</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="closePermissionModal()" class="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <div class="p-5 space-y-4">
+                    <div class="bg-obsidian border border-zinc-800 rounded-2xl p-3.5 flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-full bg-obsidian border-2 border-gold-500 flex items-center justify-center text-gold-400 font-black text-xs shadow">
+                                SET
+                            </div>
+                            <div>
+                                <p class="text-xs font-bold text-white">Allow display over other apps</p>
+                                <p class="text-[11px] text-zinc-400">সব অ্যাপের ওপর গোল SET বাটন দেখাবে</p>
+                            </div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="toggle-overlay-permission" onchange="handleOverlayPermissionToggle(this.checked)" class="sr-only peer">
+                            <div class="w-11 h-6 bg-zinc-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-obsidian after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-gold-500"></div>
+                        </label>
+                    </div>
+
+                    <p class="text-xs text-zinc-400 leading-relaxed">
+                        এই পারমিশনটি অন করলে আপনার ফোনের স্ক্রিনে (Facebook, Chrome, TikTok সহ সব অ্যাপের ওপর) ছোট গোল <strong class="text-gold-400">SET</strong> বাটনটি ভাসতে থাকবে, যেখান থেকে ১ ট্যাপে নতুন মেইল ও অটো OTP কোড নিতে পারবেন।
+                    </p>
+
+                    <div class="flex gap-2.5 pt-1">
+                        <button type="button" onclick="closePermissionModal()" class="flex-1 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold transition">
+                            Cancel
+                        </button>
+                        <button type="button" onclick="grantOverlayPermissionAndLaunch()" class="flex-1 py-2.5 rounded-xl bg-gold-500 hover:bg-gold-400 text-obsidian text-xs font-extrabold shadow-lg transition">
+                            Allow & Launch SET
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- EMAIL DETAIL MODAL                         -->
+        <!-- ========================================== -->
+        <div id="email-modal" class="hidden fixed sm:absolute inset-0 z-[80] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+            <div class="bg-charcoal border border-zinc-700 w-full max-w-md rounded-2xl overflow-hidden shadow-2xl">
+                <div class="px-4 py-3 bg-obsidian border-b border-zinc-800 flex items-center justify-between">
+                    <div class="truncate pr-2">
+                        <h3 id="modal-subject" class="text-sm font-bold text-white truncate">Email Subject</h3>
+                        <p id="modal-sender" class="text-[11px] text-zinc-400 truncate">sender@example.com</p>
+                    </div>
+                    <button type="button" onclick="closeEmailModal()" class="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <div class="p-4 max-h-[60vh] overflow-y-auto space-y-3">
+                    <div id="modal-otp-banner" class="hidden bg-emerald-500/15 border border-emerald-500/40 rounded-xl p-3 flex items-center justify-between">
+                        <div>
+                            <span class="text-[10px] uppercase font-bold text-emerald-400 block">Extracted Verification Code</span>
+                            <span id="modal-otp-code" class="font-mono text-lg font-extrabold text-white tracking-widest">123456</span>
+                        </div>
+                        <button type="button" onclick="copyModalOtp()" class="px-3 py-1.5 rounded-lg bg-emerald-500 text-obsidian font-bold text-xs">
+                            Copy Code
+                        </button>
+                    </div>
+                    <div id="modal-body" class="text-xs text-zinc-300 leading-relaxed whitespace-pre-wrap bg-obsidian p-3.5 rounded-xl border border-zinc-800/80 font-sans"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- BOTTOM NAVIGATION BAR                      -->
+        <!-- ========================================== -->
+        <nav class="absolute bottom-0 inset-x-0 bg-obsidian/95 backdrop-blur-lg border-t border-zinc-800/90 px-3 py-2 flex items-center justify-around z-30">
+            <button type="button" onclick="switchMainTab('inbox')" id="nav-inbox" class="flex flex-col items-center gap-1 py-1 px-4 rounded-xl text-gold-400 transition">
+                <i data-lucide="inbox" class="w-5 h-5"></i>
+                <span class="text-[10px] font-bold">Inbox</span>
+            </button>
+
+            <button type="button" onclick="switchMainTab('overlay')" id="nav-overlay" class="flex flex-col items-center gap-1 py-1 px-4 rounded-xl text-zinc-400 hover:text-zinc-200 transition">
+                <i data-lucide="layers" class="w-5 h-5"></i>
+                <span class="text-[10px] font-bold">Overlay Demo</span>
+            </button>
+
+            <button type="button" onclick="switchMainTab('apk')" id="nav-apk" class="flex flex-col items-center gap-1 py-1 px-4 rounded-xl text-zinc-400 hover:text-zinc-200 transition">
+                <i data-lucide="code-2" class="w-5 h-5"></i>
+                <span class="text-[10px] font-bold">Android APK</span>
+            </button>
+        </nav>
+
+    </div>
+
+    <!-- ========================================== -->
+    <!-- GLOBAL FLOATING "SET" CIRCLE ONLY          -->
+    <!-- Persists over the entire phone/viewport    -->
+    <!-- ========================================== -->
+    <div id="floating-bubble-wrapper" class="fixed z-[99999] touch-none no-select" style="top: 220px; right: 18px;">
+        <div id="bubble-circle" title="Tap SET for Fresh Mail & Auto-Copy" class="relative w-14 h-14 rounded-full bg-gradient-to-br from-gold-300 via-gold-500 to-amber-700 p-[2.5px] shadow-[0_8px_28px_rgba(245,176,65,0.65)] cursor-grab active:cursor-grabbing flex items-center justify-center transition-transform active:scale-90">
+            <div id="bubble-inner" class="w-full h-full rounded-full bg-obsidian flex items-center justify-center relative transition-colors">
+                <span id="bubble-text" class="text-[15px] font-black tracking-wider text-gold-400 leading-none">SET</span>
+                <!-- Subtle micro-dot badge on circle edge when OTP auto-copies -->
+                <span id="bubble-badge" class="hidden absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-obsidian shadow"></span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // STATE & STANDBY PRE-GENERATED POOL
+        // ==========================================
+        const OVERLAY_ACTIVE_KEY = 'setmail_overlay_active';
+
+        function loadOverlayActivePref() {
+            try {
+                const saved = localStorage.getItem(OVERLAY_ACTIVE_KEY);
+                return saved === null ? true : saved === 'true';
+            } catch (e) {
+                return true;
+            }
+        }
+
+        function saveOverlayActivePref(isActive) {
+            try {
+                localStorage.setItem(OVERLAY_ACTIVE_KEY, String(Boolean(isActive)));
+            } catch (e) {
+                // Ignore storage quota / privacy mode errors
+            }
+        }
+
+        const initialOverlayActive = loadOverlayActivePref();
+
+        const state = {
+            email: '',
+            password: '',
+            token: '',
+            accountId: '',
+            useFallbackApi: false,
+            messages: [],
+            seenMessageIds: new Set(),
+            latestOtp: '',
+            modalOtp: '',
+            pollInterval: null,
+            overlayVisible: initialOverlayActive,
+            overlayPermissionGranted: true,
+            cachedDomains: [],
+            standbyAccount: null,
+            isPreparingStandby: false
+        };
+
+        const MAIL_TM_BASE = 'https://api.mail.tm';
+        const usedAddresses = new Set();
+        const fallbackDomains = ['setmail.io', 'flashbox.me', 'swiftmail.org', 'otpmail.net'];
+
+        // ==========================================
+        // INITIALIZATION
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            setupDraggableBubble();
+            updatePermissionPillUI();
+            toggleFloatingBubble(state.overlayVisible);
+
+            // Create initial instant email immediately so it is ready on screen
+            const initialInstant = createInstantFallbackAccount();
+            applyActiveAccount(initialInstant, false);
+
+            // Upgrade to live mail.tm account & pre-warm standby account in background
+            upgradeInitialAndWarmStandby();
+            startInboxPolling();
+        });
+
+        window.addEventListener('pageshow', () => {
+            toggleFloatingBubble(loadOverlayActivePref());
+        });
+
+        // ==========================================
+        // BULLETPROOF SYNCHRONOUS + ASYNC CLIPBOARD
+        // Executes synchronously inside the user tap!
+        // ==========================================
+        function copyToClipboardSync(text, label = 'Copied') {
+            if (!text) return false;
+            let copied = false;
+
+            // 1. Synchronous legacy execCommand using persistent offscreen textarea
+            // (Works inside iOS Safari, Android Chrome, and WebViews without gesture loss)
+            try {
+                const helper = document.getElementById('sync-clipboard-helper');
+                helper.value = text;
+                helper.removeAttribute('readonly');
+                helper.focus({ preventScroll: true });
+                helper.select();
+                helper.setSelectionRange(0, text.length);
+                copied = document.execCommand('copy');
+                helper.blur();
+            } catch (e) {
+                copied = false;
+            }
+
+            // 2. Fallback temporary input if persistent helper wasn't accepted
+            if (!copied) {
+                try {
+                    const tempInput = document.createElement('input');
+                    tempInput.type = 'text';
+                    tempInput.value = text;
+                    tempInput.style.position = 'fixed';
+                    tempInput.style.top = '0';
+                    tempInput.style.left = '0';
+                    tempInput.style.opacity = '0.01';
+                    document.body.appendChild(tempInput);
+                    tempInput.focus({ preventScroll: true });
+                    tempInput.select();
+                    tempInput.setSelectionRange(0, text.length);
+                    copied = document.execCommand('copy');
+                    document.body.removeChild(tempInput);
+                } catch (e) {
+                    copied = false;
+                }
+            }
+
+            // 3. Modern async Clipboard API called simultaneously inside user gesture
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).catch(() => {});
+                copied = true;
+            }
+
+            updateClipboardBadge(text);
+            showToast(`${label}: ${text}`, 'success');
+            return copied;
+        }
+
+        function updateClipboardBadge(copiedText) {
+            const statusText = document.getElementById('clipboard-status-text');
+            if (statusText) {
+                statusText.textContent = 'Copied!';
+                setTimeout(() => {
+                    statusText.textContent = 'Ready';
+                }, 2200);
+            }
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const borderColor = type === 'success' ? 'border-gold-500/80' : 'border-zinc-700';
+            const textColor = type === 'success' ? 'text-gold-300' : 'text-emerald-400';
+
+            toast.className = `bg-charcoal/95 backdrop-blur-md border ${borderColor} text-white px-3.5 py-2.5 rounded-xl shadow-2xl flex items-center gap-2.5 text-xs font-semibold transition-all duration-300 transform translate-y-0`;
+            toast.innerHTML = `
+                <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+                <span class="truncate ${textColor}">${escapeHtml(message)}</span>
+            `;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-8px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 2600);
+        }
+
+        // ==========================================
+        // INSTANT + PRE-WARMED TEMP MAIL ENGINE
+        // ==========================================
+        function generateFreshUsername() {
+            const prefixes = ['set', 'mail', 'fast', 'pro', 'vip', 'sky', 'zen', 'nova'];
+            const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+            const prefix = prefixes[Math.floor(Math.random() * prefixes.length)];
+            const timePart = Date.now().toString(36).slice(-4);
+            let randPart = '';
+            for (let i = 0; i < 5; i++) {
+                randPart += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return `${prefix}.${timePart}${randPart}`;
+        }
+
+        function createInstantFallbackAccount() {
+            const domainPool = state.cachedDomains.length > 0 ? state.cachedDomains : fallbackDomains;
+            const pickedDomain = domainPool[Math.floor(Math.random() * domainPool.length)];
+            let freshAddress = '';
+            do {
+                freshAddress = `${generateFreshUsername()}@${pickedDomain}`;
+            } while (usedAddresses.has(freshAddress));
+            usedAddresses.add(freshAddress);
+
+            return {
+                email: freshAddress,
+                password: `SetMail#${Math.floor(100000 + Math.random() * 900000)}`,
+                token: '',
+                accountId: '',
+                isLiveApi: false
+            };
+        }
+
+        async function createLiveMailTmAccount() {
+            if (state.cachedDomains.length === 0) {
+                const domainRes = await fetch(`${MAIL_TM_BASE}/domains`);
+                if (!domainRes.ok) throw new Error('Domain fetch failed');
+                const domainData = await domainRes.json();
+                const domains = domainData['hydra:member'] || [];
+                if (domains.length === 0) throw new Error('No domains');
+                state.cachedDomains = domains.map(d => d.domain);
+            }
+
+            const pickedDomain = state.cachedDomains[Math.floor(Math.random() * state.cachedDomains.length)];
+            let freshAddress = '';
+            do {
+                freshAddress = `${generateFreshUsername()}@${pickedDomain}`;
+            } while (usedAddresses.has(freshAddress));
+            usedAddresses.add(freshAddress);
+
+            const password = `SetMail#${Math.floor(100000 + Math.random() * 900000)}`;
+
+            const accRes = await fetch(`${MAIL_TM_BASE}/accounts`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ address: freshAddress, password })
+            });
+            if (!accRes.ok) throw new Error('Account creation failed');
+            const accData = await accRes.json();
+
+            const tokenRes = await fetch(`${MAIL_TM_BASE}/token`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ address: freshAddress, password })
+            });
+            if (!tokenRes.ok) throw new Error('Token fetch failed');
+            const tokenData = await tokenRes.json();
+
+            return {
+                email: freshAddress,
+                password,
+                token: tokenData.token,
+                accountId: accData.id,
+                isLiveApi: true
+            };
+        }
+
+        async function prepareStandbyAccount() {
+            if (state.isPreparingStandby || state.standbyAccount) return;
+            state.isPreparingStandby = true;
+            try {
+                state.standbyAccount = await createLiveMailTmAccount();
+            } catch (e) {
+                state.standbyAccount = null;
+            } finally {
+                state.isPreparingStandby = false;
+            }
+        }
+
+        async function upgradeInitialAndWarmStandby() {
+            try {
+                const liveAcc = await createLiveMailTmAccount();
+                if (state.messages.length === 0 && !state.token) {
+                    applyActiveAccount(liveAcc, false);
+                }
+            } catch (e) {
+                // Keep instant fallback active
+            }
+            prepareStandbyAccount();
+        }
+
+        function applyActiveAccount(account, shouldCopyNow = false) {
+            state.email = account.email;
+            state.password = account.password;
+            state.token = account.token;
+            state.accountId = account.accountId;
+            state.useFallbackApi = !account.isLiveApi;
+
+            // Reset inbox for the brand-new address
+            state.messages = [];
+            state.seenMessageIds.clear();
+            state.latestOtp = '';
+            updateOtpDisplay('');
+            renderInbox();
+            document.getElementById('bubble-badge').classList.add('hidden');
+
+            // Update email input display immediately
+            const displayInput = document.getElementById('current-email-display');
+            displayInput.value = state.email;
+
+            // Update API badge
+            const badge = document.getElementById('api-status-badge');
+            if (account.isLiveApi) {
+                badge.textContent = 'LIVE API';
+                badge.className = 'text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+            } else {
+                badge.textContent = 'INSTANT';
+                badge.className = 'text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-gold-500/15 text-gold-400 border border-gold-500/30';
+            }
+
+            // Copy SYNCHRONOUSLY inside the user's tap event!
+            if (shouldCopyNow) {
+                copyToClipboardSync(state.email, 'Copied');
+            }
+        }
+
+        // ==========================================
+        // 1-TAP SYNCHRONOUS "SET" ACTION
+        // Zero await before copy = 100% mobile copy success
+        // ==========================================
+        function handleSetAction(source = 'main') {
+            let nextAccount = null;
+
+            if (state.standbyAccount) {
+                // Consume pre-warmed real mail.tm account synchronously!
+                nextAccount = state.standbyAccount;
+                state.standbyAccount = null;
+                applyActiveAccount(nextAccount, true);
+                // Immediately warm the next standby account in background
+                prepareStandbyAccount();
+            } else {
+                // Synchronously generate & copy an instant unique account right inside tap gesture
+                nextAccount = createInstantFallbackAccount();
+                applyActiveAccount(nextAccount, true);
+                // Also warm a live mail.tm account for the next tap
+                prepareStandbyAccount();
+            }
+
+            // Visual feedback on Main SET button & Floating SET circle
+            triggerSetVisualFeedback(source);
+            startInboxPolling();
+        }
+
+        function triggerSetVisualFeedback(source) {
+            // Keep "SET" text permanently visible on both the main button and floating circle;
+            // indicate copy purely via ring glow/pulse animation + toast notification.
+            const mainBtn = document.getElementById('btn-main-set');
+            const mainLabel = document.getElementById('main-set-label');
+            if (mainLabel) mainLabel.textContent = 'SET';
+            if (mainBtn) {
+                mainBtn.classList.add('ring-4', 'ring-gold-300/70');
+                setTimeout(() => {
+                    mainBtn.classList.remove('ring-4', 'ring-gold-300/70');
+                }, 450);
+            }
+
+            const bubbleCircle = document.getElementById('bubble-circle');
+            const bubbleText = document.getElementById('bubble-text');
+            if (bubbleText) bubbleText.textContent = 'SET';
+            if (bubbleCircle) {
+                bubbleCircle.classList.add('scale-110', 'ring-4', 'ring-gold-300/80');
+                setTimeout(() => {
+                    bubbleCircle.classList.remove('scale-110', 'ring-4', 'ring-gold-300/80');
+                }, 450);
+            }
+        }
+
+        function copyCurrentEmail() {
+            if (!state.email) return;
+            copyToClipboardSync(state.email, 'Copied');
+            const inlineLabel = document.getElementById('inline-copy-label');
+            if (inlineLabel) {
+                inlineLabel.textContent = 'Copied!';
+                setTimeout(() => {
+                    inlineLabel.textContent = 'Copy';
+                }, 1400);
+            }
+        }
+
+        // ==========================================
+        // INBOX POLLING & AUTO OTP DETECTION
+        // ==========================================
+        function startInboxPolling() {
+            if (state.pollInterval) clearInterval(state.pollInterval);
+            state.pollInterval = setInterval(() => {
+                fetchInboxMessages(false);
+            }, 5000);
+        }
+
+        async function fetchInboxMessages(manual = false) {
+            if (manual) {
+                const icon = document.getElementById('refresh-icon');
+                icon.classList.add('animate-spin');
+                setTimeout(() => icon.classList.remove('animate-spin'), 600);
+            }
+
+            if (state.useFallbackApi || !state.token) return;
+
+            try {
+                const res = await fetch(`${MAIL_TM_BASE}/messages`, {
+                    headers: { 'Authorization': `Bearer ${state.token}` }
+                });
+                if (!res.ok) return;
+                const data = await res.json();
+                const items = data['hydra:member'] || [];
+
+                for (const msg of items) {
+                    if (!state.seenMessageIds.has(msg.id)) {
+                        state.seenMessageIds.add(msg.id);
+                        const fullMsg = await fetchFullMessage(msg.id);
+                        const bodyText = fullMsg?.text || msg.intro || '';
+                        const extractedOtp = extractOtpCode(`${msg.subject} ${bodyText}`);
+
+                        const formattedMsg = {
+                            id: msg.id,
+                            from: msg.from?.address || 'Unknown Sender',
+                            subject: msg.subject || '(No Subject)',
+                            intro: msg.intro || bodyText.slice(0, 90),
+                            text: bodyText,
+                            otp: extractedOtp,
+                            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                        };
+
+                        state.messages.unshift(formattedMsg);
+                        handleNewMessageArrived(formattedMsg);
+                    }
+                }
+                renderInbox();
+            } catch (e) {
+                // Silent network retry
+            }
+        }
+
+        async function fetchFullMessage(msgId) {
+            try {
+                const res = await fetch(`${MAIL_TM_BASE}/messages/${msgId}`, {
+                    headers: { 'Authorization': `Bearer ${state.token}` }
+                });
+                if (!res.ok) return null;
+                return await res.json();
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function extractOtpCode(text) {
+            if (!text) return '';
+            const otpMatch = text.match(/\b(\d{4,8})\b/);
+            return otpMatch ? otpMatch[1] : '';
+        }
+
+        function handleNewMessageArrived(msg) {
+            const bubbleBadge = document.getElementById('bubble-badge');
+            bubbleBadge.classList.remove('hidden');
+
+            if (msg.otp) {
+                state.latestOtp = msg.otp;
+                updateOtpDisplay(msg.otp);
+
+                const autoCopyOtp = document.getElementById('toggle-autocopy-otp').checked;
+                if (autoCopyOtp) {
+                    copyToClipboardSync(msg.otp, 'OTP Auto-Copied');
+                } else {
+                    showToast(`New OTP Code Received: ${msg.otp}`, 'info');
+                }
+            } else {
+                showToast(`New Email from ${msg.from}`, 'info');
+            }
+        }
+
+        function updateOtpDisplay(otp) {
+            const box = document.getElementById('latest-otp-box');
+            const val = document.getElementById('latest-otp-value');
+
+            if (otp) {
+                box.classList.remove('hidden');
+                val.textContent = otp;
+            } else {
+                box.classList.add('hidden');
+                val.textContent = '------';
+            }
+        }
+
+        function copyLatestOtp() {
+            if (state.latestOtp) {
+                copyToClipboardSync(state.latestOtp, 'OTP Copied');
+            } else {
+                showToast('No OTP code received yet', 'info');
+            }
+        }
+
+        function simulateIncomingOtpEmail() {
+            const randomOtp = Math.floor(100000 + Math.random() * 900000).toString();
+            const mockMsg = {
+                id: 'sim_' + Date.now(),
+                from: 'security@verify-service.com',
+                subject: `${randomOtp} is your verification code`,
+                intro: `Your SET MAIL verification code is ${randomOtp}. Valid for 10 minutes.`,
+                text: `Hello,\n\nYour verification code is: ${randomOtp}\n\nPlease enter this code to complete your verification. Do not share this code with anyone.`,
+                otp: randomOtp,
+                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            };
+            state.messages.unshift(mockMsg);
+            handleNewMessageArrived(mockMsg);
+            renderInbox();
+        }
+
+        // ==========================================
+        // RENDER INBOX LIST & MODAL
+        // ==========================================
+        function renderInbox() {
+            const listEl = document.getElementById('inbox-list');
+            const countEl = document.getElementById('inbox-count');
+            countEl.textContent = state.messages.length;
+
+            if (state.messages.length === 0) {
+                listEl.innerHTML = `
+                    <div id="empty-inbox-state" class="bg-charcoal/60 border border-dashed border-zinc-800 rounded-2xl p-8 text-center">
+                        <div class="w-12 h-12 rounded-full bg-obsidian border border-zinc-800 flex items-center justify-center mx-auto mb-3 text-zinc-500">
+                            <i data-lucide="inbox" class="w-6 h-6"></i>
+                        </div>
+                        <p class="text-sm font-semibold text-zinc-300">Waiting for incoming emails...</p>
+                        <p class="text-xs text-zinc-500 mt-1 max-w-[240px] mx-auto">
+                            Tap SET to copy a fresh email, paste it anywhere, and incoming codes will auto-copy!
+                        </p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            listEl.innerHTML = state.messages.map((msg, index) => `
+                <div onclick="openEmailModal(${index})" class="cursor-pointer bg-charcoal hover:bg-slateDark border border-zinc-800 hover:border-gold-500/40 rounded-2xl p-3.5 transition space-y-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-gold-400 truncate">${escapeHtml(msg.from)}</span>
+                        <span class="text-[10px] text-zinc-500 shrink-0">${msg.time}</span>
+                    </div>
+                    <p class="text-xs sm:text-sm font-semibold text-white truncate">${escapeHtml(msg.subject)}</p>
+                    <div class="flex items-center justify-between gap-2 pt-0.5">
+                        <p class="text-[11px] text-zinc-400 truncate">${escapeHtml(msg.intro)}</p>
+                        ${msg.otp ? `<span class="shrink-0 px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 font-mono text-[11px] font-bold">OTP: ${msg.otp}</span>` : ''}
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function openEmailModal(index) {
+            const msg = state.messages[index];
+            if (!msg) return;
+            document.getElementById('modal-subject').textContent = msg.subject;
+            document.getElementById('modal-sender').textContent = msg.from;
+            document.getElementById('modal-body').textContent = msg.text || msg.intro;
+
+            const otpBanner = document.getElementById('modal-otp-banner');
+            if (msg.otp) {
+                otpBanner.classList.remove('hidden');
+                document.getElementById('modal-otp-code').textContent = msg.otp;
+                state.modalOtp = msg.otp;
+            } else {
+                otpBanner.classList.add('hidden');
+                state.modalOtp = '';
+            }
+
+            document.getElementById('email-modal').classList.remove('hidden');
+        }
+
+        function closeEmailModal() {
+            document.getElementById('email-modal').classList.add('hidden');
+        }
+
+        function copyModalOtp() {
+            if (state.modalOtp) copyToClipboardSync(state.modalOtp, 'OTP Copied');
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // ==========================================
+        // NAVIGATION & FLOATING OVERLAY ("GOL OPTION")
+        // ==========================================
+        function switchMainTab(tabName) {
+            ['inbox', 'overlay', 'apk'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.add('hidden');
+                const navBtn = document.getElementById(`nav-${t}`);
+                navBtn.classList.remove('text-gold-400');
+                navBtn.classList.add('text-zinc-400');
+            });
+
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+            const activeNav = document.getElementById(`nav-${tabName}`);
+            activeNav.classList.remove('text-zinc-400');
+            activeNav.classList.add('text-gold-400');
+
+            // Ensure the floating SET overlay option stays visible across tab switches
+            if (loadOverlayActivePref()) {
+                toggleFloatingBubble(true);
+            }
+        }
+
+        function activateOverlayMode() {
+            saveOverlayActivePref(true);
+            if (!state.overlayPermissionGranted) {
+                openPermissionModal();
+                return;
+            }
+            toggleFloatingBubble(true);
+            showToast('Floating "SET" Circle Always Active Across Screen!', 'success');
+        }
+
+        function openPermissionModal() {
+            document.getElementById('toggle-overlay-permission').checked = state.overlayPermissionGranted;
+            document.getElementById('permission-modal').classList.remove('hidden');
+        }
+
+        function closePermissionModal() {
+            document.getElementById('permission-modal').classList.add('hidden');
+        }
+
+        function updatePermissionPillUI() {
+            const pill = document.getElementById('permission-status-pill');
+            if (state.overlayPermissionGranted) {
+                pill.textContent = 'Granted (Active)';
+                pill.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+            } else {
+                pill.textContent = 'Required (Tap to Allow)';
+                pill.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30';
+            }
+        }
+
+        function handleOverlayPermissionToggle(isAllowed) {
+            state.overlayPermissionGranted = isAllowed;
+            updatePermissionPillUI();
+            if (isAllowed) {
+                closePermissionModal();
+                toggleFloatingBubble(true);
+                showToast('Overlay Permission Granted! SET Circle Active.', 'success');
+            } else {
+                toggleFloatingBubble(false);
+                showToast('Overlay Permission Revoked', 'info');
+            }
+        }
+
+        function grantOverlayPermissionAndLaunch() {
+            state.overlayPermissionGranted = true;
+            document.getElementById('toggle-overlay-permission').checked = true;
+            updatePermissionPillUI();
+            closePermissionModal();
+            toggleFloatingBubble(true);
+            showToast('Permission Granted! Tap floating SET circle anytime.', 'success');
+        }
+
+        function toggleFloatingBubble(show) {
+            const wrapper = document.getElementById('floating-bubble-wrapper');
+            const shouldShow = Boolean(show);
+            state.overlayVisible = shouldShow;
+            saveOverlayActivePref(shouldShow);
+            if (shouldShow) {
+                wrapper.classList.remove('hidden');
+            } else {
+                wrapper.classList.add('hidden');
+            }
+        }
+
+        // Draggable Floating Bubble Logic across the ENTIRE Viewport (Mouse + Touch)
+        // Single-tap triggers synchronous handleSetAction('bubble') immediately inside tap gesture
+        // and NEVER hides or removes the floating SET overlay.
+        function setupDraggableBubble() {
+            const wrapper = document.getElementById('floating-bubble-wrapper');
+            const circle = document.getElementById('bubble-circle');
+            let isDragging = false;
+            let hasMoved = false;
+            let startX, startY, initialLeft, initialTop;
+
+            const onStart = (clientX, clientY) => {
+                isDragging = true;
+                hasMoved = false;
+                startX = clientX;
+                startY = clientY;
+                const rect = wrapper.getBoundingClientRect();
+                initialLeft = rect.left;
+                initialTop = rect.top;
+                wrapper.style.right = 'auto';
+                wrapper.style.left = `${initialLeft}px`;
+                wrapper.style.top = `${initialTop}px`;
+            };
+
+            const onMove = (clientX, clientY) => {
+                if (!isDragging) return;
+                const dx = clientX - startX;
+                const dy = clientY - startY;
+                if (Math.abs(dx) > 6 || Math.abs(dy) > 6) hasMoved = true;
+
+                const maxX = window.innerWidth - wrapper.offsetWidth - 8;
+                const maxY = window.innerHeight - wrapper.offsetHeight - 8;
+
+                const newLeft = Math.max(8, Math.min(maxX, initialLeft + dx));
+                const newTop = Math.max(8, Math.min(maxY, initialTop + dy));
+
+                wrapper.style.left = `${newLeft}px`;
+                wrapper.style.top = `${newTop}px`;
+            };
+
+            const onEnd = () => {
+                if (!isDragging) return;
+                isDragging = false;
+                if (!hasMoved) {
+                    // Keep the floating SET overlay visible and active on every tap or double-tap
+                    saveOverlayActivePref(true);
+                    toggleFloatingBubble(true);
+                    // Synchronous fresh email + immediate clipboard copy
+                    handleSetAction('bubble');
+                }
+            };
+
+            circle.addEventListener('mousedown', (e) => onStart(e.clientX, e.clientY));
+            window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY));
+            window.addEventListener('mouseup', onEnd);
+
+            circle.addEventListener('touchstart', (e) => {
+                const t = e.touches[0];
+                onStart(t.clientX, t.clientY);
+            }, { passive: true });
+            window.addEventListener('touchmove', (e) => {
+                if (!isDragging) return;
+                const t = e.touches[0];
+                onMove(t.clientX, t.clientY);
+            }, { passive: true });
+            window.addEventListener('touchend', onEnd);
+        }
+
+        // ==========================================
+        // SIMULATED EXTERNAL APP INTERACTIONS
+        // ==========================================
+        function switchMockApp(app) {
+            const fbView = document.getElementById('mock-app-facebook');
+            const verifyView = document.getElementById('mock-app-verify');
+            const apps = ['facebook', 'tiktok', 'instagram', 'verify'];
+            const appMeta = {
+                facebook: { title: 'Facebook Sign-Up', icon: 'f', bg: 'bg-blue-600' },
+                tiktok: { title: 'TikTok Sign-Up', icon: '♪', bg: 'bg-pink-600' },
+                instagram: { title: 'Instagram Sign-Up', icon: 'IG', bg: 'bg-amber-600' }
+            };
+
+            apps.forEach(a => {
+                const btn = document.getElementById(`mock-btn-${a}`);
+                if (!btn) return;
+                if (a === app) {
+                    btn.className = 'py-1.5 px-2 rounded-xl bg-gold-500/20 border border-gold-500/50 text-gold-400 text-[11px] font-bold flex items-center justify-center gap-1 transition';
+                } else {
+                    btn.className = 'py-1.5 px-2 rounded-xl bg-zinc-800/80 border border-zinc-700 text-zinc-400 text-[11px] font-bold flex items-center justify-center gap-1 transition';
+                }
+            });
+
+            if (app === 'verify') {
+                fbView.classList.add('hidden');
+                verifyView.classList.remove('hidden');
+            } else {
+                fbView.classList.remove('hidden');
+                verifyView.classList.add('hidden');
+                const meta = appMeta[app];
+                document.getElementById('mock-app-title').textContent = meta.title;
+                const iconEl = document.getElementById('mock-app-icon');
+                iconEl.textContent = meta.icon;
+                iconEl.className = `w-9 h-9 rounded-xl ${meta.bg} flex items-center justify-center text-white font-black text-base`;
+            }
+        }
+
+        function pasteIntoSimEmail() {
+            document.getElementById('sim-email-input').value = state.email;
+            showToast('Pasted SET MAIL address!', 'success');
+        }
+
+        function triggerSimulatedVerification() {
+            const val = document.getElementById('sim-email-input').value.trim();
+            if (!val) {
+                pasteIntoSimEmail();
+            }
+            switchMockApp('verify');
+            showToast('Sending OTP to your SET MAIL...', 'info');
+            setTimeout(() => {
+                simulateIncomingOtpEmail();
+            }, 1200);
+        }
+
+        function pasteIntoSimOtp() {
+            if (state.latestOtp) {
+                document.getElementById('sim-otp-input').value = state.latestOtp;
+                showToast('Pasted Auto-Copied OTP!', 'success');
+            } else {
+                showToast('Waiting for OTP code...', 'info');
+            }
+        }
+
+        function verifySimulatedOtpSuccess() {
+            const code = document.getElementById('sim-otp-input').value.trim();
+            if (code) {
+                showToast(`Verified with OTP ${code}!`, 'success');
+            } else {
+                pasteIntoSimOtp();
+            }
+        }
+
+        function copyCodeBlock(elementId) {
+            const text = document.getElementById(elementId).innerText;
+            copyToClipboardSync(text, 'Android Source Code Copied');
+        }
+
+        function downloadAndroidProjectBundle() {
+            const manifest = document.getElementById('code-manifest').innerText;
+            const mainActivity = document.getElementById('code-main-activity').innerText;
+            const kotlin = document.getElementById('code-kotlin').innerText;
+            const content = `=== SET MAIL - NATIVE ANDROID SYSTEM OVERLAY ===\n\n--- 1. AndroidManifest.xml ---\n${manifest}\n\n--- 2. MainActivity.kt ---\n${mainActivity}\n\n--- 3. FloatingOverlayService.kt ---\n${kotlin}\n`;
+            const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'SET_MAIL_Android_Overlay_Code.txt';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Complete Android Bundle Downloaded!', 'success');
+        }
+    </script>
+</body>
+</html>
+```

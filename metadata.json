@@ -1,0 +1,6 @@
+{
+  "name": "SET MAIL",
+  "description": "1-tap temporary email, automatic OTP detection, floating overlay bubble, and Android APK project builder.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
